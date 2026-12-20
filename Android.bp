@@ -1,2 +1,42 @@
 soong_namespace {
 }
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// Preserve the blobs' libstdc++.so dependency without adding a duplicate
+// libstdc++.so provider to the vendor linker configuration.
+install_symlink {
+    name: "libstdc++_vendor_symlink",
+    vendor: true,
+    installed_location: "lib/libstdc++.so",
+    symlink_target: "libstdc++_vendor.so",
+    required: ["libstdc++_vendor"],
+}
+
+install_symlink {
+    name: "libstdc++_vendor_symlink64",
+    vendor: true,
+    installed_location: "lib64/libstdc++.so",
+    symlink_target: "libstdc++_vendor.so",
+    required: ["libstdc++_vendor"],
+}
+
+// Keep the shipped FCM level and its 4.9 kernel requirements device-scoped.
+kernel_config {
+    name: "kernel_config_hi3660_4.9",
+    srcs: [
+        "hidl/kernel/android-4.9/android-base.config",
+        "hidl/kernel/android-4.9/android-base-arm.config",
+        "hidl/kernel/android-4.9/android-base-arm64.config",
+    ],
+    meta: "hidl/kernel/android-4.9/android-base-conditional.xml",
+}
+
+vintf_compatibility_matrix {
+    name: "framework_compatibility_matrix.hi3660.xml",
+    stem: "compatibility_matrix.3.xml",
+    srcs: ["hidl/compatibility_matrix.3.xml"],
+    kernel_configs: ["kernel_config_hi3660_4.9"],
+}

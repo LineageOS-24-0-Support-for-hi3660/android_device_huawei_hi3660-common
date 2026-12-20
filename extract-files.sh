@@ -65,9 +65,21 @@ function blob_fixup() {
             ;;
         vendor/etc/init/android.hardware.drm@1.1-service.widevine.rc)
             sed -i 's|vendor/preavs|vendor|g' "${2}"
+            local interface
+            for interface in ICryptoFactory IDrmFactory; do
+                if ! grep -Fq "interface android.hardware.drm@1.0::${interface} widevine" "${2}"; then
+                    sed -i "/interface android\.hardware\.drm@1\.1::${interface} widevine/i\\    interface android.hardware.drm@1.0::${interface} widevine" "${2}"
+                fi
+            done
             ;;
         vendor/etc/init/android.hardware.secure_element@1.0-service.hisi.rc)
             sed -i 's|android.hardware.secure_element@1.0-service|android.hardware.secure_element@1.0-service.hisi|g' "${2}"
+            ;;
+        vendor/etc/init/aptouch_daemon.rc)
+            # /dev/dsm is system:system; no custom DSM AID is needed.
+            sed -i -E \
+                -e '/^[[:space:]]*group[[:space:]]/s/[[:space:]]+dsm([[:space:]]|$)/\1/g' \
+                -e '${/^$/d;}' "${2}"
             ;;
         vendor/etc/init/rild.rc)
             sed -i '1i on property:sys.rilprops_ready=1\n    start vendor.ril-daemon\n' "${2}"

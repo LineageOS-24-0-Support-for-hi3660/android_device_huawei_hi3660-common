@@ -38,6 +38,7 @@ BOARD_USES_LIBBT_WRAPPER := true
 TARGET_USERIMAGES_USE_EXT4 := true
 
 # HIDL
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += $(COMMON_PATH)/hidl/framework_compatibility_matrix.xml
 DEVICE_MATRIX_FILE += $(COMMON_PATH)/hidl/compatibility_matrix.xml
 DEVICE_MANIFEST_FILE += $(COMMON_PATH)/hidl/manifest.xml
 
@@ -49,9 +50,18 @@ TARGET_RECOVERY_DEVICE_MODULES := init_hisi
 BOARD_KERNEL_BASE := 0x00078000
 BOARD_KERNEL_IMAGE_NAME := Image.gz
 BOARD_KERNEL_PAGESIZE := 2048
-BOARD_KERNEL_CMDLINE := loglevel=4 initcall_debug=n page_tracker=on slub_min_objects=16 unmovable_isolate1=2:192M,3:224M,4:256M printktimer=0xfff0a000,0x534,0x538
+BOARD_KERNEL_CMDLINE := initcall_debug=n page_tracker=on slub_min_objects=16 unmovable_isolate1=2:192M,3:224M,4:256M printktimer=0xfff0a000,0x534,0x538
 BOARD_KERNEL_CMDLINE += androidboot.init_fatal_reboot_target=recovery
 BOARD_KERNEL_CMDLINE += androidboot.super_partition=system
+
+# Development-only boot diagnostics. Keep initcall tracing off so ramoops retains
+# the first-stage init failure instead of verbose driver-probe timing messages.
+ifneq (,$(filter eng userdebug,$(TARGET_BUILD_VARIANT)))
+BOARD_KERNEL_CMDLINE += loglevel=8 ignore_loglevel log_buf_len=16M printk.devkmsg=on
+BOARD_KERNEL_CMDLINE += androidboot.init_fatal_panic=true panic=10
+else
+BOARD_KERNEL_CMDLINE += loglevel=4
+endif
 
 BOARD_KERNEL_OFFSET := 0x00008000
 BOARD_KERNEL_TAGS_OFFSET := 0x07988000
@@ -70,15 +80,17 @@ BOARD_CUSTOM_BOOTIMG_HAS_RAMDISK := false
 BOARD_CUSTOM_BOOTIMG_MK := hardware/huawei/mkbootimg.mk
 
 TARGET_KERNEL_SOURCE := kernel/huawei/hi3660
-TARGET_KERNEL_CONFIG := merge_hi3660_defconfig
+# The base disables the modem; merge the in-tree Balong modem stack fragment.
+TARGET_KERNEL_CONFIG := hisi3660_defconfig modem.config
 TARGET_KERNEL_CLANG_VERSION := r416183b
 TARGET_KERNEL_CLANG_PATH := $(abspath .)/prebuilts/clang/kernel/$(HOST_PREBUILT_TAG)/clang-$(TARGET_KERNEL_CLANG_VERSION)
-TARGET_KERNEL_LLVM_BINUTILS := false
-TARGET_KERNEL_ADDITIONAL_FLAGS := \
-    HOSTCFLAGS="-fuse-ld=lld -Wno-unused-command-line-argument"
 
 # Metadata
 BOARD_USES_METADATA_PARTITION := true
+
+# OTA
+# Huawei's single-slot layout uses recovery-based updates.
+AB_OTA_UPDATER := false
 
 # Partitions
 BOARD_FLASH_BLOCK_SIZE := 131072
@@ -138,13 +150,17 @@ TARGET_BOARD_PLATFORM := hi3660
 TARGET_VENDOR_PROP += $(COMMON_PATH)/vendor.prop
 
 # Recovery
+BOARD_USES_FULL_RECOVERY_IMAGE := true
 TARGET_RECOVERY_FSTAB := $(COMMON_PATH)/rootdir/etc/fstab.hi3660
-TARGET_RECOVERY_PIXEL_FORMAT := "BGRA_8888"
+TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
 
 # RIL
-BOARD_PROVIDES_LIBRIL := true
 BOARD_USES_LIBRIL_WRAPPER := true
 ENABLE_VENDOR_RIL_SERVICE := true
+
+# base_vendor.mk requests the reference RIL excluded in common.mk. Extend the
+# allow-list here, after product expansion initializes it.
+PRODUCT_ENFORCE_PACKAGES_EXIST_ALLOW_LIST += libreference-ril
 
 # Releasetools
 TARGET_RELEASETOOLS_EXTENSIONS := hardware/huawei/releasetools
@@ -164,10 +180,6 @@ VENDOR_SECURITY_PATCH := 2021-05-01
 # SEPolicy
 include device/hisi/sepolicy/SEPolicy.mk
 BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/vendor
-
-# Treble
-PRODUCT_FULL_TREBLE_OVERRIDE := true
-PRODUCT_USE_VNDK_OVERRIDE := true
 
 # Wifi
 BOARD_HOSTAPD_DRIVER := NL80211

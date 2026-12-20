@@ -38,6 +38,7 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
     frameworks/native/data/etc/android.hardware.sensor.proximity.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.proximity.xml \
     frameworks/native/data/etc/android.hardware.sensor.stepcounter.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepcounter.xml \
+    frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
     frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml \
     frameworks/native/data/etc/android.hardware.usb.accessory.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.accessory.xml \
     frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml \
@@ -54,9 +55,10 @@ PRODUCT_COPY_FILES += \
 $(call soong_config_set,android_hardware_audio,run_64bit,true)
 $(call soong_config_set,huaweiAudioVars,emui_version,9)
 
+# Use a framework-supported HIDL bridge over the legacy C audio HAL.
 PRODUCT_PACKAGES += \
-    android.hardware.audio@4.0-impl \
-    android.hardware.audio.effect@4.0-impl \
+    android.hardware.audio@6.0-impl \
+    android.hardware.audio.effect@6.0-impl \
     android.hardware.audio.service \
     android.hardware.bluetooth.audio-impl
 
@@ -67,6 +69,7 @@ PRODUCT_PACKAGES += \
     audio.usb.default
 
 PRODUCT_PACKAGES += \
+    libexpat.vendor \
     libtinycompress
 
 PRODUCT_PACKAGES += \
@@ -112,7 +115,10 @@ PRODUCT_PACKAGES += \
     vendor.huawei.hardware.hwfactoryinterface@1.1.vendor
 
 PRODUCT_PACKAGES += \
-    libstdc++.vendor \
+    libmemtrack.vendor \
+    libstdc++_vendor \
+    libstdc++_vendor_symlink \
+    libstdc++_vendor_symlink64 \
     libui_shim.vendor
 
 # Charger
@@ -133,6 +139,12 @@ PRODUCT_COPY_FILES += \
 endif
 
 # Display
+# Keep libui's fallback to the device's passthrough mapper 2.0 on Android 17.
+$(call soong_config_set_bool,libui,legacy_gralloc,true)
+
+# Huawei's gralloc uses the handle-based /dev/ion ABI.
+$(call soong_config_set_bool,libion,legacy_impl,true)
+
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator@2.0-service \
     android.hardware.graphics.allocator@2.0-impl \
@@ -142,8 +154,13 @@ PRODUCT_PACKAGES += \
     android.hardware.graphics.composer@2.2-service
 
 PRODUCT_PACKAGES += \
-    android.hardware.memtrack@1.0-service \
-    android.hardware.memtrack@1.0-impl
+    android.hardware.memtrack-service.hisi
+
+# Proprietary graphics libraries need both architectures of these vendor dependencies.
+PRODUCT_PACKAGES += \
+    libhardware_legacy.vendor \
+    libion.vendor \
+    libutilscallstack.vendor
 
 # DRM
 PRODUCT_PACKAGES += \
@@ -199,7 +216,8 @@ PRODUCT_PACKAGES += \
     android.hardware.health-service.hisi-recovery
 
 # HIDL
-PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
+PRODUCT_PACKAGES += \
+    framework_compatibility_matrix.hi3660.xml
 
 # Hisi
 PRODUCT_PACKAGES += \
@@ -240,14 +258,14 @@ PRODUCT_PACKAGES += \
 
 # Livedisplay
 PRODUCT_PACKAGES += \
-    vendor.lineage.livedisplay@2.1-service.hisi
+    vendor.lineage.livedisplay-service.hisi
 
 # Partitions
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 
 # Power
 PRODUCT_PACKAGES += \
-    android.hardware.power-service.pixel-libperfmgr
+    android.hardware.power-service.lineage-libperfmgr
 
 PRODUCT_PACKAGES += \
     vendor.huawei.hardware.perfgenius@2.0.vendor
@@ -260,9 +278,20 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
 
 # Radio
+# Huawei supplies rild and libril; retain hardware/ril's headers and utilities.
+PRODUCT_SOURCE_ROOT_DIRS += \
+    -hardware/ril/libril/ \
+    -hardware/ril/reference-ril/ \
+    -hardware/ril/rild/
+
 PRODUCT_PACKAGES += \
     android.hardware.radio@1.2.vendor \
     android.hardware.radio.deprecated@1.0.vendor
+
+# Serve the framework's minimum accepted IRadio (1.4) on top of Huawei's
+# IRadio@1.0/1.1; RILJ only looks up IRadio 1.4 and newer.
+PRODUCT_PACKAGES += \
+    android.hardware.radio@1.4-service.legacy
 
 PRODUCT_PACKAGES += \
     libril \
@@ -277,8 +306,10 @@ PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH) \
     hardware/google/interfaces \
     hardware/google/pixel \
+    hardware/google/pixel/power-libperfmgr \
     hardware/hisi \
-    hardware/huawei
+    hardware/huawei \
+    hardware/lineage/interfaces/power-libperfmgr
 
 # Ueventd
 PRODUCT_PACKAGES += \
@@ -307,14 +338,10 @@ PRODUCT_PACKAGES += \
     vendor.huawei.hardware.libteec@2.0 \
     vendor.huawei.hardware.libteec@2.0.vendor
 
-# Trust HAL
-PRODUCT_PACKAGES += \
-    vendor.lineage.trust@1.0-service
-
 # Vibrator
 PRODUCT_PACKAGES += \
-    android.hardware.vibrator@1.0-impl \
-    android.hardware.vibrator@1.0-service
+    android.hardware.vibrator-service.legacy \
+    vibrator.default
 
 PRODUCT_PACKAGES += \
     vendor.huawei.hardware.hwvibrator@1.0.vendor
@@ -327,7 +354,7 @@ PRODUCT_PACKAGES += \
 
 # WiFi
 PRODUCT_PACKAGES += \
-    android.hardware.wifi@1.0-service \
+    android.hardware.wifi-service \
     hostapd \
     wpa_supplicant \
     wpa_supplicant.conf
