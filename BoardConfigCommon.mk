@@ -52,7 +52,6 @@ BOARD_KERNEL_IMAGE_NAME := Image.gz
 BOARD_KERNEL_PAGESIZE := 2048
 BOARD_KERNEL_CMDLINE := initcall_debug=n page_tracker=on slub_min_objects=16 unmovable_isolate1=2:192M,3:224M,4:256M printktimer=0xfff0a000,0x534,0x538
 BOARD_KERNEL_CMDLINE += androidboot.init_fatal_reboot_target=recovery
-BOARD_KERNEL_CMDLINE += androidboot.super_partition=system
 
 # Development-only boot diagnostics. Keep initcall tracing off so ramoops retains
 # the first-stage init failure instead of verbose driver-probe timing messages.
