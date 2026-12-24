@@ -125,6 +125,8 @@ TARGET_BOARD_PLATFORM := hi3660
 TARGET_VENDOR_PROP += $(COMMON_PATH)/vendor.prop
 
 # Recovery
+# The bootloader loads the kernel separately from recovery_ramdisk.
+BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true
 BOARD_USES_FULL_RECOVERY_IMAGE := true
 TARGET_RECOVERY_FSTAB := $(COMMON_PATH)/rootdir/etc/fstab.hi3660
 TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
