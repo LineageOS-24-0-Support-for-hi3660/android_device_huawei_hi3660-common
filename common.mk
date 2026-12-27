@@ -261,8 +261,7 @@ PRODUCT_PACKAGES += \
     vendor.lineage.livedisplay-service.hisi
 
 # Partitions
-# Use static system and vendor images. Product and system_ext are placed inside
-# system, while ODM is placed inside vendor; no super partition is generated.
+# Use physical system, vendor, product and odm partitions, with system_ext in system.
 PRODUCT_USE_DYNAMIC_PARTITIONS := false
 
 # Power
