@@ -1,1 +1,2 @@
 genfscon sysfs /devices/platform/huawei_touch/easy_wakeup_gesture u:object_r:vendor_sysfs_touch_gesture:s0
+genfscon sysfs /module/bcmdhd/parameters/firmware_path u:object_r:sysfs_wlan_fwpath:s0
